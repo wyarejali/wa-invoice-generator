@@ -374,6 +374,67 @@ Without these the app runs in guest mode. Then:
 Google is the only provider, on purpose: no password to store, reset or leak,
 and it is an account the user already has.
 
+### Keeping the project awake
+
+A Supabase project on the Free plan is paused after about a week of too little
+**database** activity, and a paused project does not wake up when a request
+arrives — someone has to resume it from the dashboard, within the restore
+window Supabase currently gives. For an app that is quiet for days at a time,
+that is not an edge case; it is a Tuesday.
+
+Traffic to the site is not enough, because a static page never touches
+Postgres. `api/keepalive.js` runs once a day from `vercel.json` and *writes* to
+a `keepalive` table — a write rather than a health check, because an auth or
+status endpoint may never reach the database, which is the only thing the
+pause timer counts.
+
+Set these on the Vercel project (**not** in `.env` for the browser):
+
+| Variable | |
+| --- | --- |
+| `SUPABASE_URL` | The project URL, with no `VITE_` prefix |
+| `SUPABASE_SERVICE_ROLE_KEY` | Service role key — bypasses RLS, server-side only |
+| `CRON_SECRET` | Any long random string; Vercel then sends it to the route as `Authorization: Bearer …` |
+
+> **Never prefix these with `VITE_`.** Vite inlines anything so named into the
+> browser bundle, and the service role key bypasses row level security — in
+> public it hands every user's invoices to anyone who looks.
+
+The `keepalive` table has RLS on and no policies at all, so it is unreachable
+with the anon key; only the service role, which bypasses RLS, can write to it.
+
+Two things about Hobby crons: they run **once a day at most**, to within about
+an hour of the stated time, and only on **production** deployments. Daily is
+seven times more often than this needs. The catch-all rewrite in `vercel.json`
+excludes `/api/` so it cannot swallow the route.
+
+After the first deploy, prove it works rather than waiting a week to find out:
+
+```bash
+curl -s -H "Authorization: Bearer $CRON_SECRET" https://<your-app>/api/keepalive
+```
+
+If the free plan stops being enough, the Pro plan is never paused for
+inactivity. The app survives either way — see below.
+
+### When the database is unreachable
+
+Sync failures used to surface as whatever the fetch threw, in a tooltip:
+`TypeError: Failed to fetch` tells a person neither what happened nor that
+their invoices are fine. `describeSyncError()` in `src/lib/supabase.js` sorts
+them into three:
+
+| | Shown as |
+| --- | --- |
+| Status 540, or "paused" in the message | **Project paused** — resume it in the Supabase dashboard |
+| Status 503/544, or a failed fetch in any browser's wording | **Database unreachable** — saved here, will sync when it is back |
+| Anything else | **Sync failed**, with the real message, which is still what you want for a genuine database error |
+
+540 is Supabase's own code for a paused project; 54X are its platform codes
+for project state. Writes are re-queued on failure either way, so nothing is
+lost while the project is down — the local copy is the source of truth until
+the sync succeeds.
+
 ### Why not store invoices in the user's own Google Drive?
 
 It is possible — a Drive app would write to `appDataFolder`, a hidden

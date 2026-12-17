@@ -42,11 +42,18 @@ function ProfileMenu({ onImport, onExport, onShortcuts }) {
               className={`mt-0.5 flex items-center gap-1.5 text-[11px] ${
                 syncState === 'error' ? 'text-danger' : 'text-fg-subtle'
               }`}
-              title={syncError || undefined}
             >
               <Icon name={sync.icon} size={12} />
-              {sync.label}
+              {syncState === 'error' && syncError ? syncError.label : sync.label}
             </p>
+            {/* The usual cause is a paused project rather than a bug, and the
+                fix is in the Supabase dashboard, not here — so it is spelled
+                out instead of hidden in a tooltip nobody hovers. */}
+            {syncState === 'error' && syncError && (
+              <p className="mt-1.5 text-[11px] leading-relaxed text-fg-subtle">
+                {syncError.detail}
+              </p>
+            )}
           </div>
 
           <MenuDivider />

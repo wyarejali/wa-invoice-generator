@@ -117,10 +117,11 @@ export default function NavRail({
               className={`mt-0.5 flex items-center gap-1.5 text-[11px] ${
                 syncState === 'error' ? 'text-danger' : 'text-fg-subtle'
               }`}
-              title={syncError || undefined}
             >
               <Icon name={sync.icon} size={11} />
-              <span className="truncate">{sync.label}</span>
+              <span className="truncate">
+                {syncState === 'error' && syncError ? syncError.label : sync.label}
+              </span>
             </p>
           </div>
           <button
@@ -132,6 +133,14 @@ export default function NavRail({
             <Icon name="close" size={16} />
           </button>
         </div>
+
+        {/* Full width under the card: the row itself is too narrow to say
+            anything useful, and this is the one message worth reading. */}
+        {syncState === 'error' && syncError && (
+          <p className="mt-2 px-0.5 text-[11px] leading-relaxed text-fg-subtle">
+            {syncError.detail}
+          </p>
+        )}
 
         {!user && supabaseEnabled && (
           <button type="button" className="ui-btn mt-2 w-full" onClick={signInWithGoogle}>

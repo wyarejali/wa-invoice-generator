@@ -61,3 +61,24 @@ drop policy if exists "invoices_delete_own" on public.invoices;
 create policy "invoices_delete_own"
   on public.invoices for delete
   using (auth.uid() = user_id);
+
+-- ---------------------------------------------------------------------------
+-- Keep-alive.
+--
+-- A Free plan project is paused after about a week of too little *database*
+-- activity, and a paused project does not wake up when a request arrives —
+-- it has to be resumed by hand from the dashboard. `api/keepalive.js` writes
+-- to this table once a day so the timer never runs out.
+--
+-- No policies, on purpose: RLS is on and nothing is granted, so the table is
+-- unreachable with the anon key. The cron uses the service role, which
+-- bypasses RLS and never leaves the server.
+-- ---------------------------------------------------------------------------
+create table if not exists public.keepalive (
+  id        int primary key,
+  pinged_at timestamptz not null default now()
+);
+
+insert into public.keepalive (id) values (1) on conflict (id) do nothing;
+
+alter table public.keepalive enable row level security;

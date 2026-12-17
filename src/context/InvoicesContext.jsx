@@ -15,7 +15,7 @@ import {
   sortInvoices,
 } from '../lib/invoice'
 import { clearLocal, loadLocal, saveLocal } from '../lib/storage'
-import { fromRow, supabase, supabaseEnabled, toRow } from '../lib/supabase'
+import { describeSyncError, fromRow, supabase, supabaseEnabled, toRow } from '../lib/supabase'
 
 const InvoicesContext = createContext(null)
 
@@ -50,6 +50,7 @@ export function InvoicesProvider({ children }) {
   const [authReady, setAuthReady] = useState(!supabaseEnabled)
   // 'idle' | 'syncing' | 'synced' | 'error' | 'offline'
   const [syncState, setSyncState] = useState(supabaseEnabled ? 'idle' : 'offline')
+  // Shaped by describeSyncError: { code, label, detail }, or null.
   const [syncError, setSyncError] = useState(null)
   const [history, setHistory] = useState({ past: 0, future: 0 })
 
@@ -247,7 +248,7 @@ export function InvoicesProvider({ children }) {
         setSyncState('synced')
       } catch (err) {
         setSyncState('error')
-        setSyncError(err.message || String(err))
+        setSyncError(describeSyncError(err))
       }
     },
     [resetHistory],
@@ -321,7 +322,7 @@ export function InvoicesProvider({ children }) {
       dirty.forEach((id) => dirtyRef.current.add(id))
       deleted.forEach((id) => deletedRef.current.add(id))
       setSyncState('error')
-      setSyncError(err.message || String(err))
+      setSyncError(describeSyncError(err))
     }
   }, [user])
 
